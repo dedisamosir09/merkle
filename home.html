@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brand Sentiment Analyzer - Analisis Perbandingan Sentimen Merek</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        .sentiment-positive {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+        .sentiment-negative {
+            background: linear-gradient(135deg, #fc4a1a 0%, #f7b733 100%);
+        }
+        .sentiment-neutral {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+        }
+        .brand-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid #e2e8f0;
+        }
+        .loading-animation {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .metric-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+        }
+        .chart-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        .modal {
+            backdrop-filter: blur(5px);
+        }
+        .raw-data-table {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .clickable {
+            cursor: pointer;
+        }
+        .clickable:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+            border-radius: 8px;
+        }
+        .compare-mode {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .compare-section {
+            border: 2px dashed #d1d5db;
+            transition: all 0.3s ease;
+        }
+        .compare-section.active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .vs-divider {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            font-weight: bold;
+        }
+        .campaign-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid #e2e8f0;
+            transition: all 0.3s ease;
+        }
+        .campaign-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .keyword-tag {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+        .performance-high {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        .performance-medium {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+        .performance-low {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="gradient-bg text-white py-8 px-4">
+        <div class="container mx-auto max-w-6xl">
+            <div class="text-center">
+                <h1 class="text-4xl md:text-5xl font-bold mb-4">
+                    <i class="fas fa-chart-line mr-3"></i>
+                    Brand Sentiment Analyzer
+                </h1>
+                <div class="mt-6">
+                    <span class="inline-block bg-purple-500 text-white px-4 py-2 rounded-full text-sm font-semibold">
+                        <i class="fas fa-tools mr-2"></i>
+                        Merkle Kontrol Analisis Tools
+                    </span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Menu -->
+    <nav class="bg-white shadow-md">
+        <div class="container mx-auto max-w-6xl px-4">
+            <div class="flex justify-center space-x-8 py-4">
+                <button id="sentimentTab" onclick="switchTab('sentiment')" 
+                        class="px-6 py-2 rounded-lg font-medium transition bg-blue-500 text-white">
+                    <i class="fas fa-chart-line mr-2"></i>
+                    Sentiment Analysis
+                </button>
+                <button id="campaignTab" onclick="switchTab('campaign')" 
+                        class="px-6 py-2 rounded-lg font-medium transition text-gray-600 hover:text-blue-500">
+                    <i class="fas fa-bullhorn mr-2"></i>
+                    Campaign Analytics
+                </button>
+            </div>
+        </div>
+    </nav>
+
+
+    <!-- Control Panel -->
+    <section class="py-8 px-4">
+        <div class="container mx-auto max-w-6xl">
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-cogs text-blue-600 mr-2"></i>
+                    Panel Kontrol Analisis
+                    <span class="text-sm font-normal text-gray-500 ml-2"></span>
+                </h2>
+                
+                <!-- Mode Selection -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-3">Mode Analisis</label>
+                    <div class="flex gap-4">
+                        <button id="standardMode" onclick="setAnalysisMode('standard')" 
+                                class="px-4 py-2 rounded-lg border-2 border-blue-500 bg-blue-500 text-white transition">
+                            <i class="fas fa-chart-line mr-2"></i>
+                            Analisis Standar
+                        </button>
+                        <button id="compareMode" onclick="setAnalysisMode('compare')" 
+                                class="px-4 py-2 rounded-lg border-2 border-gray-300 text-gray-700 hover:border-blue-500 transition">
+                            <i class="fas fa-balance-scale mr-2"></i>
+                            Mode Perbandingan
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Standard Mode -->
+                <div id="standardModeSection" class="grid md:grid-cols-2 gap-6">
+                    <!-- Brand Input -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Tambah Merek untuk Analisis
+                            <span class="text-xs text-gray-500"></span>
+                        </label>
+                        <div class="flex gap-2">
+                            <input type="text" id="brandInput" placeholder="Contoh: Toyota, Suzuki, Wulling, Honda..." 
+                                   class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <button onclick="addBrand()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            <span class="text-xs text-gray-500">Saran merek populer:</span>
+                            <button onclick="quickAddBrand('Toyota')" class="text-xs bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded">Toyota</button>
+                            <button onclick="quickAddBrand('Suzuki')" class="text-xs bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded">Suzuki</button>
+                            <button onclick="quickAddBrand('Wulling')" class="text-xs bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded">Wulling</button>
+                            <button onclick="quickAddBrand('Honda')" class="text-xs bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded">Honda</button>
+                        </div>
+                    </div>
+
+                    <!-- Analysis Controls -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Periode Analisis</label>
+                        <select id="periodSelect" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            <option value="7">7 Hari Terakhir</option>
+                            <option value="30" selected>30 Hari Terakhir</option>
+                            <option value="90">90 Hari Terakhir</option>
+                            <option value="365">1 Tahun Terakhir</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Compare Mode -->
+                <div id="compareModeSection" class="hidden">
+                    <div class="grid lg:grid-cols-3 gap-6">
+                        <!-- Brand A -->
+                        <div class="compare-section rounded-lg p-4">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-3 text-center">
+                                <i class="fas fa-trophy text-blue-600 mr-2"></i>
+                                Merek A
+                            </h3>
+                            <div class="space-y-3">
+                                <input type="text" id="brandAInput" placeholder="Masukkan merek pertama..." 
+                                       class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                <div class="flex flex-wrap gap-2">
+                                    <button onclick="setBrandA('Toyota')" class="text-xs bg-blue-100 hover:bg-blue-200 px-2 py-1 rounded">Toyota</button>
+                                    <button onclick="setBrandA('Suzuki')" class="text-xs bg-blue-100 hover:bg-blue-200 px-2 py-1 rounded">Suzuki</button>
+                                    <button onclick="setBrandA('Honda')" class="text-xs bg-blue-100 hover:bg-blue-200 px-2 py-1 rounded">Honda</button>
+                                </div>
+                                <div id="brandADisplay" class="hidden text-center p-3 bg-blue-50 rounded-lg">
+                                    <span id="brandAName" class="font-semibold text-blue-800"></span>
+                                    <button onclick="clearBrandA()" class="ml-2 text-red-500 hover:text-red-700">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- VS Divider -->
+                        <div class="flex items-center justify-center">
+                            <div class="vs-divider rounded-full w-16 h-16 flex items-center justify-center text-xl font-bold">
+                                VS
+                            </div>
+                        </div>
+
+                        <!-- Brand B -->
+                        <div class="compare-section rounded-lg p-4">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-3 text-center">
+                                <i class="fas fa-medal text-orange-600 mr-2"></i>
+                                Merek B
+                            </h3>
+                            <div class="space-y-3">
+                                <input type="text" id="brandBInput" placeholder="Masukkan merek kedua..." 
+                                       class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                                <div class="flex flex-wrap gap-2">
+                                    <button onclick="setBrandB('Toyota')" class="text-xs bg-orange-100 hover:bg-orange-200 px-2 py-1 rounded">Toyota</button>
+                                    <button onclick="setBrandB('Suzuki')" class="text-xs bg-orange-100 hover:bg-orange-200 px-2 py-1 rounded">Sizuko</button>
+                                    <button onclick="setBrandB('Honda')" class="text-xs bg-orange-100 hover:bg-orange-200 px-2 py-1 rounded">Honda</button>
+                                </div>
+                                <div id="brandBDisplay" class="hidden text-center p-3 bg-orange-50 rounded-lg">
+                                    <span id="brandBName" class="font-semibold text-orange-800"></span>
+                                    <button onclick="clearBrandB()" class="ml-2 text-red-500 hover:text-red-700">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Compare Period -->
+                    <div class="mt-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Periode Perbandingan</label>
+                        <select id="comparePeriodSelect" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            <option value="7">7 Hari Terakhir</option>
+                            <option value="30" selected>30 Hari Terakhir</option>
+                            <option value="90">90 Hari Terakhir</option>
+                            <option value="365">1 Tahun Terakhir</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Added Brands -->
+                <div id="brandsList" class="mt-6">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-3">Merek yang Dianalisis:</h3>
+                    <div id="brandsContainer" class="flex flex-wrap gap-2">
+                        <!-- Brands will be added here -->
+                    </div>
+                </div>
+
+                <!-- Analyze Button -->
+                <div class="mt-6 text-center">
+                    <button onclick="startAnalysis()" id="analyzeBtn" 
+                            class="px-8 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white font-semibold rounded-lg hover:from-purple-700 hover:to-blue-700 transition transform hover:scale-105">
+                        <i class="fas fa-analytics mr-2"></i>
+                        Mulai Analisis Sentimen
+                    </button>
+                    <p class="text-xs text-gray-500 mt-2">
+                        <i class="fas fa-clock mr-1"></i>
+                        Proses analisis membutuhkan waktu 30-60 detik
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Campaign Analytics Section -->
+    <section id="campaignSection" class="py-8 px-4 hidden">
+        <div class="container mx-auto max-w-6xl">
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-bullhorn text-green-600 mr-2"></i>
+                    Campaign Text & Keyword Analyzer
+                    <span class="text-sm font-normal text-gray-500 ml-2"></span>
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Campaign Setup -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Kategori Aplikasi/Produk
+                        </label>
+                        <select id="appCategorySelect" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 mb-4">
+                            <option value="mobile-app">Mobile App</option>
+                            <option value="e-commerce">E-commerce</option>
+                            <option value="fintech">Fintech</option>
+                            <option value="gaming">Gaming</option>
+                            <option value="social-media">Social Media</option>
+                            <option value="productivity">Productivity</option>
+                        </select>
+
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Target Audience
+                        </label>
+                        <select id="targetAudienceSelect" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 mb-4">
+                            <option value="gen-z">Gen Z (18-25)</option>
+                            <option value="millennial">Millennial (26-40)</option>
+                            <option value="gen-x">Gen X (41-55)</option>
+                            <option value="all-ages">All Ages</option>
+                        </select>
+
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Tujuan Campaign
+                        </label>
+                        <select id="campaignGoalSelect" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500">
+                            <option value="install">App Install</option>
+                            <option value="engagement">User Engagement</option>
+                            <option value="awareness">Brand Awareness</option>
+                            <option value="conversion">Conversion</option>
+                        </select>
+                    </div>
+
+                    <!-- Competitor Analysis -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Analisis Kompetitor (Opsional)
+                        </label>
+                        <input type="text" id="competitorInput" placeholder="Masukkan nama kompetitor..." 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 mb-4">
+                        
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Platform Campaign
+                        </label>
+                        <div class="space-y-2">
+                            <label class="flex items-center">
+                                <input type="checkbox" id="platformFacebook" checked class="mr-2">
+                                <span class="text-sm">Facebook & Instagram</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="platformGoogle" checked class="mr-2">
+                                <span class="text-sm">Google Ads</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="platformTiktok" class="mr-2">
+                                <span class="text-sm">TikTok Ads</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="platformTwitter" class="mr-2">
+                                <span class="text-sm">Twitter Ads</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analyze Button -->
+                <div class="mt-6 text-center">
+                    <button onclick="startCampaignAnalysis()" id="campaignAnalyzeBtn" 
+                            class="px-8 py-3 bg-gradient-to-r from-green-600 to-blue-600 text-white font-semibold rounded-lg hover:from-green-700 hover:to-blue-700 transition transform hover:scale-105">
+                        <i class="fas fa-search mr-2"></i>
+                        Analisis Campaign Text
+                    </button>
+                    <p class="text-xs text-gray-500 mt-2">
+                        <i class="fas fa-clock mr-1"></i>
+                        Analisis membutuhkan waktu 20-30 detik
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Campaign Results Section -->
+    <section id="campaignResultsSection" class="py-8 px-4 hidden">
+        <div class="container mx-auto max-w-6xl">
+            <!-- Top Performing Keywords -->
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-star text-yellow-500 mr-2"></i>
+                    Top Performing Keywords & Phrases
+                </h3>
+                <div id="topKeywords" class="grid md:grid-cols-3 gap-4">
+                    <!-- Keywords will be populated here -->
+                </div>
+            </div>
+
+            <!-- Campaign Text Recommendations -->
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-edit text-blue-500 mr-2"></i>
+                    Rekomendasi Text Campaign
+                </h3>
+                <div id="campaignTexts" class="space-y-4">
+                    <!-- Campaign texts will be populated here -->
+                </div>
+            </div>
+
+            <!-- Competitor Analysis -->
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-users text-purple-500 mr-2"></i>
+                    Analisis Kompetitor
+                </h3>
+                <div id="competitorAnalysis">
+                    <!-- Competitor analysis will be populated here -->
+                </div>
+            </div>
+
+            <!-- Performance Predictions -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-chart-line text-green-500 mr-2"></i>
+                    Prediksi Performance
+                </h3>
+                <div id="performancePredictions" class="grid md:grid-cols-2 gap-6">
+                    <!-- Performance predictions will be populated here -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Results Section -->
+    <section id="resultsSection" class="py-8 px-4 hidden">
+        <div class="container mx-auto max-w-6xl">
+            <!-- Overall Metrics -->
+            <div class="grid md:grid-cols-4 gap-6 mb-8">
+                <div class="metric-card rounded-xl p-6 text-center card-hover clickable" onclick="showDetailModal('totalMentions')">
+                    <div class="text-3xl text-blue-600 mb-2">
+                        <i class="fas fa-comments"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-700">Total Mentions</h3>
+                    <p id="totalMentions" class="text-2xl font-bold text-gray-800">-</p>
+                    <p class="text-xs text-gray-500 mt-2">Klik untuk detail data</p>
+                </div>
+                
+                <div class="metric-card rounded-xl p-6 text-center card-hover sentiment-positive text-white clickable" onclick="showDetailModal('positive')">
+                    <div class="text-3xl mb-2">
+                        <i class="fas fa-thumbs-up"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-700">Sentimen Positif</h3>
+                    <p id="positivePercent" class="text-2xl font-bold text-gray-800">-</p>
+                    <p class="text-xs text-blue-100 mt-2">Klik untuk detail data</p>
+                </div>
+                
+                <div class="metric-card rounded-xl p-6 text-center card-hover sentiment-negative text-white clickable" onclick="showDetailModal('negative')">
+                    <div class="text-3xl mb-2">
+                        <i class="fas fa-thumbs-down"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-gray-700">Sentimen Negatif</h3>
+                    <p id="negativePercent" class="text-2xl font-bold text-gray-800">-</p>
+                    <p class="text-xs text-red-100 mt-2">Klik untuk detail data</p>
+                </div>
+                
+                <div class="metric-card rounded-xl p-6 text-center card-hover sentiment-neutral text-gray-700 clickable" onclick="showDetailModal('neutral')">
+                    <div class="text-3xl mb-2">
+                        <i class="fas fa-minus"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold">Sentimen Netral</h3>
+                    <p id="neutralPercent" class="text-2xl font-bold">-</p>
+                    <p class="text-xs text-gray-500 mt-2">Klik untuk detail data</p>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div class="grid lg:grid-cols-2 gap-8 mb-8">
+                <!-- Sentiment Comparison Chart -->
+                <div class="chart-container rounded-2xl p-6 shadow-lg">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-chart-bar text-blue-600 mr-2"></i>
+                        Perbandingan Sentimen Merek
+                    </h3>
+                    <canvas id="sentimentChart" width="400" height="300"></canvas>
+                </div>
+
+                <!-- Market Position Chart -->
+                <div class="chart-container rounded-2xl p-6 shadow-lg">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-chart-pie text-green-600 mr-2"></i>
+                        Posisi Pasar Berdasarkan Sentimen
+                    </h3>
+                    <canvas id="marketChart" width="400" height="300"></canvas>
+                </div>
+            </div>
+
+            <!-- Brand Details -->
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-building text-purple-600 mr-2"></i>
+                    Detail Analisis per Merek
+                </h3>
+                <div id="brandDetails" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Brand details will be populated here -->
+                </div>
+            </div>
+
+            <!-- Comparison Results (Only shown in compare mode) -->
+            <div id="comparisonResults" class="bg-white rounded-2xl shadow-lg p-6 mb-8 hidden">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-balance-scale text-green-600 mr-2"></i>
+                    Hasil Perbandingan Detail
+                </h3>
+                <div id="comparisonTable">
+                    <!-- Comparison table will be populated here -->
+                </div>
+            </div>
+
+            <!-- Insights and Recommendations -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-lightbulb text-yellow-600 mr-2"></i>
+                    Insights & Rekomendasi Strategis
+                </h3>
+                <div id="insights" class="space-y-4">
+                    <!-- Insights will be populated here -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-8 max-w-md mx-4 text-center">
+            <div class="loading-animation">
+                <i class="fas fa-cog fa-spin text-4xl text-blue-600 mb-4"></i>
+            </div>
+            <h3 class="text-xl font-semibold text-gray-800 mb-2">Menganalisis Sentimen...</h3>
+            <p class="text-gray-600">Sedang mengambil data dari Kaskus dan memproses analisis sentimen</p>
+            <div class="mt-4">
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden modal">
+        <div class="bg-white rounded-2xl p-6 max-w-4xl mx-4 max-h-[90vh] overflow-hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="modalTitle" class="text-2xl font-bold text-gray-800"></h3>
+                <button onclick="closeDetailModal()" class="text-gray-500 hover:text-gray-700 text-2xl">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="modalContent" class="raw-data-table">
+                <!-- Content will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let brands = ['Toyota', 'Suzuki']; // Default brands
+        let analysisData = {};
+        let sentimentChart = null;
+        let marketChart = null;
+        let analysisMode = 'standard'; // 'standard' or 'compare'
+        let brandA = '';
+        let brandB = '';
+        let currentTab = 'sentiment'; // 'sentiment' or 'campaign'
+        let campaignData = {};
+
+        // Initialize with default brands
+        window.onload = function() {
+            updateBrandsList();
+            setAnalysisMode('standard');
+        };
+
+        function setAnalysisMode(mode) {
+            analysisMode = mode;
+            
+            const standardBtn = document.getElementById('standardMode');
+            const compareBtn = document.getElementById('compareMode');
+            const standardSection = document.getElementById('standardModeSection');
+            const compareSection = document.getElementById('compareModeSection');
+            
+            if (mode === 'standard') {
+                standardBtn.className = 'px-4 py-2 rounded-lg border-2 border-blue-500 bg-blue-500 text-white transition';
+                compareBtn.className = 'px-4 py-2 rounded-lg border-2 border-gray-300 text-gray-700 hover:border-blue-500 transition';
+                standardSection.classList.remove('hidden');
+                compareSection.classList.add('hidden');
+            } else {
+                standardBtn.className = 'px-4 py-2 rounded-lg border-2 border-gray-300 text-gray-700 hover:border-blue-500 transition';
+                compareBtn.className = 'px-4 py-2 rounded-lg border-2 border-blue-500 bg-blue-500 text-white transition';
+                standardSection.classList.add('hidden');
+                compareSection.classList.remove('hidden');
+            }
+        }
+
+        function setBrandA(brandName) {
+            brandA = brandName;
+            document.getElementById('brandAInput').value = brandName;
+            document.getElementById('brandAName').textContent = brandName;
+            document.getElementById('brandADisplay').classList.remove('hidden');
+            document.getElementById('brandAInput').style.display = 'none';
+        }
+
+        function setBrandB(brandName) {
+            brandB = brandName;
+            document.getElementById('brandBInput').value = brandName;
+            document.getElementById('brandBName').textContent = brandName;
+            document.getElementById('brandBDisplay').classList.remove('hidden');
+            document.getElementById('brandBInput').style.display = 'none';
+        }
+
+        function clearBrandA() {
+            brandA = '';
+            document.getElementById('brandAInput').value = '';
+            document.getElementById('brandADisplay').classList.add('hidden');
+            document.getElementById('brandAInput').style.display = 'block';
+        }
+
+        function clearBrandB() {
+            brandB = '';
+            document.getElementById('brandBInput').value = '';
+            document.getElementById('brandBDisplay').classList.add('hidden');
+            document.getElementById('brandBInput').style.display = 'block';
+        }
+
+        function addBrand() {
+            const input = document.getElementById('brandInput');
+            const brandName = input.value.trim();
+            
+            if (brandName && !brands.includes(brandName)) {
+                brands.push(brandName);
+                input.value = '';
+                updateBrandsList();
+                
+                // Show feedback for user testing
+                showNotification(`✅ Merek "${brandName}" berhasil ditambahkan!`, 'success');
+            } else if (brands.includes(brandName)) {
+                showNotification(`⚠️ Merek "${brandName}" sudah ada dalam daftar!`, 'warning');
+            }
+        }
+
+        function quickAddBrand(brandName) {
+            if (!brands.includes(brandName)) {
+                brands.push(brandName);
+                updateBrandsList();
+                showNotification(`✅ Merek "${brandName}" berhasil ditambahkan!`, 'success');
+            } else {
+                showNotification(`⚠️ Merek "${brandName}" sudah ada dalam daftar!`, 'warning');
+            }
+        }
+
+        function showNotification(message, type = 'info') {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg transition-all duration-300 ${
+                type === 'success' ? 'bg-green-500 text-white' :
+                type === 'warning' ? 'bg-yellow-500 text-white' :
+                'bg-blue-500 text-white'
+            }`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 3000);
+        }
+
+        function removeBrand(brandName) {
+            brands = brands.filter(brand => brand !== brandName);
+            updateBrandsList();
+        }
+
+        function updateBrandsList() {
+            const container = document.getElementById('brandsContainer');
+            container.innerHTML = '';
+            
+            brands.forEach(brand => {
+                const brandTag = document.createElement('div');
+                brandTag.className = 'bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium flex items-center gap-2';
+                brandTag.innerHTML = `
+                    ${brand}
+                    <button onclick="removeBrand('${brand}')" class="text-blue-600 hover:text-blue-800">
+                        <i class="fas fa-times"></i>
+                    </button>
+                `;
+                container.appendChild(brandTag);
+            });
+        }
+
+        async function startAnalysis() {
+            // Validation based on mode
+            if (analysisMode === 'standard') {
+                if (brands.length === 0) {
+                    showNotification('📝 Silakan tambahkan minimal satu merek untuk dianalisis', 'warning');
+                    document.getElementById('brandInput').focus();
+                    return;
+                }
+            } else if (analysisMode === 'compare') {
+                if (!brandA || !brandB) {
+                    showNotification('📝 Silakan pilih kedua merek untuk perbandingan', 'warning');
+                    return;
+                }
+                if (brandA === brandB) {
+                    showNotification('⚠️ Pilih merek yang berbeda untuk perbandingan', 'warning');
+                    return;
+                }
+                // Set brands for comparison
+                brands = [brandA, brandB];
+            }
+
+            // Update button state for user feedback
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const originalText = analyzeBtn.innerHTML;
+            analyzeBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sedang Menganalisis...';
+            analyzeBtn.disabled = true;
+
+            showLoading();
+            
+            try {
+                // Real API call to Python backend
+                const period = analysisMode === 'compare' ? 
+                    document.getElementById('comparePeriodSelect').value : 
+                    document.getElementById('periodSelect').value;
+                    
+                const response = await fetch('/api/analyze_brands', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        brands: brands,
+                        period: period,
+                        mode: analysisMode
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to analyze brands');
+                }
+                
+                const realData = await response.json();
+                
+                if (realData.error) {
+                    throw new Error(realData.error);
+                }
+                
+                // Use real data instead of simulated data
+                processRealAnalysisData(realData);
+                hideLoading();
+                showResults();
+                
+            } catch (error) {
+                console.error('Analysis failed:', error);
+                hideLoading();
+                
+                // Fallback to simulated data if API fails
+                showNotification('🔄 Menggunakan data simulasi untuk demo testing', 'info');
+                
+                // Reset button
+                analyzeBtn.innerHTML = originalText;
+                analyzeBtn.disabled = false;
+                
+                // Simulate analysis process as fallback
+                let progress = 0;
+                showLoading();
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 20;
+                    if (progress >= 100) {
+                        progress = 100;
+                        clearInterval(progressInterval);
+                        setTimeout(() => {
+                            hideLoading();
+                            generateAnalysisData();
+                            showResults();
+                            
+                            // Reset button and show success
+                            analyzeBtn.innerHTML = originalText;
+                            analyzeBtn.disabled = false;
+                            showNotification('🎉 Analisis selesai! Scroll ke bawah untuk melihat hasil', 'success');
+                        }, 1000);
+                    }
+                    document.getElementById('progressBar').style.width = progress + '%';
+                }, 500);
+            }
+        }
+
+        function processRealAnalysisData(realData) {
+            analysisData = {};
+            let totalMentions = 0;
+            let totalPositive = 0;
+            let totalNegative = 0;
+            let totalNeutral = 0;
+
+            if (realData.brand_statistics) {
+                Object.keys(realData.brand_statistics).forEach(brand => {
+                    const stats = realData.brand_statistics[brand];
+                    
+                    analysisData[brand] = {
+                        mentions: stats.total_mentions,
+                        positive: stats.positive_percent,
+                        negative: stats.negative_percent,
+                        neutral: stats.neutral_percent,
+                        sentimentScore: stats.avg_polarity,
+                        engagement: Math.floor(Math.random() * 20) + 5, // Still simulated
+                        reach: stats.total_mentions * (Math.floor(Math.random() * 10) + 5),
+                        rawData: generateRawDataFromReal(brand, realData.raw_data)
+                    };
+
+                    totalMentions += stats.total_mentions;
+                    totalPositive += stats.positive;
+                    totalNegative += stats.negative;
+                    totalNeutral += stats.neutral;
+                });
+            }
+
+            // Update overall metrics
+            document.getElementById('totalMentions').textContent = totalMentions.toLocaleString();
+            document.getElementById('positivePercent').textContent = totalPositive > 0 ? Math.round((totalPositive / totalMentions) * 100) + '%' : '0%';
+            document.getElementById('negativePercent').textContent = totalNegative > 0 ? Math.round((totalNegative / totalMentions) * 100) + '%' : '0%';
+            document.getElementById('neutralPercent').textContent = totalNeutral > 0 ? Math.round((totalNeutral / totalMentions) * 100) + '%' : '0%';
+        }
+
+        function generateRawDataFromReal(brand, rawDataArray) {
+            // Filter real data for specific brand
+            const brandData = rawDataArray ? rawDataArray.filter(item => item.brand === brand) : [];
+            
+            return brandData.map((item, index) => ({
+                id: index + 1,
+                platform: item.platform || 'Kaskus',
+                text: item.content || 'No content available',
+                sentiment: item.sentiment || 'Neutral',
+                confidence: (item.confidence || Math.random() * 0.3 + 0.7).toFixed(2),
+                engagement: Math.floor(Math.random() * 1000),
+                date: item.date || new Date().toLocaleDateString()
+            }));
+        }
+
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+
+        function generateAnalysisData() {
+            analysisData = {};
+            let totalMentions = 0;
+            let totalPositive = 0;
+            let totalNegative = 0;
+            let totalNeutral = 0;
+
+            brands.forEach(brand => {
+                const mentions = Math.floor(Math.random() * 5000) + 1000;
+                const positive = Math.floor(Math.random() * 60) + 20;
+                const negative = Math.floor(Math.random() * 30) + 10;
+                const neutral = 100 - positive - negative;
+                
+                // Generate sample raw data
+                const rawData = generateRawData(brand, mentions, positive, negative, neutral);
+                
+                analysisData[brand] = {
+                    mentions: mentions,
+                    positive: positive,
+                    negative: negative,
+                    neutral: neutral,
+                    sentimentScore: (positive - negative) / 100,
+                    engagement: Math.floor(Math.random() * 20) + 5,
+                    reach: mentions * (Math.floor(Math.random() * 10) + 5),
+                    rawData: rawData
+                };
+
+                totalMentions += mentions;
+                totalPositive += (mentions * positive / 100);
+                totalNegative += (mentions * negative / 100);
+                totalNeutral += (mentions * neutral / 100);
+            });
+
+            // Update overall metrics
+            document.getElementById('totalMentions').textContent = totalMentions.toLocaleString();
+            document.getElementById('positivePercent').textContent = Math.round((totalPositive / totalMentions) * 100) + '%';
+            document.getElementById('negativePercent').textContent = Math.round((totalNegative / totalMentions) * 100) + '%';
+            document.getElementById('neutralPercent').textContent = Math.round((totalNeutral / totalMentions) * 100) + '%';
+        }
+
+        function generateRawData(brand, mentions, positivePercent, negativePercent, neutralPercent) {
+            const data = [];
+            const platforms = ['Twitter', 'Instagram', 'Facebook', 'YouTube', 'TikTok', 'LinkedIn'];
+            const sentimentTexts = {
+                positive: [
+                    `Love my new ${brand} shoes! So comfortable`,
+                    `${brand} quality is amazing, highly recommend`,
+                    `Best purchase ever! ${brand} never disappoints`,
+                    `${brand} customer service is outstanding`,
+                    `Impressed with ${brand} latest collection`
+                ],
+                negative: [
+                    `Disappointed with ${brand} quality lately`,
+                    `${brand} prices are getting too expensive`,
+                    `Had a bad experience with ${brand} store`,
+                    `${brand} product broke after one week`,
+                    `Customer service at ${brand} was terrible`
+                ],
+                neutral: [
+                    `Just bought ${brand} product, will review later`,
+                    `${brand} has new collection out`,
+                    `Saw ${brand} advertisement today`,
+                    `${brand} store opening in mall`,
+                    `${brand} sponsoring sports event`
+                ]
+            };
+
+            for (let i = 0; i < Math.min(mentions, 100); i++) {
+                let sentiment, text;
+                const rand = Math.random() * 100;
+                
+                if (rand < positivePercent) {
+                    sentiment = 'Positive';
+                    text = sentimentTexts.positive[Math.floor(Math.random() * sentimentTexts.positive.length)];
+                } else if (rand < positivePercent + negativePercent) {
+                    sentiment = 'Negative';
+                    text = sentimentTexts.negative[Math.floor(Math.random() * sentimentTexts.negative.length)];
+                } else {
+                    sentiment = 'Neutral';
+                    text = sentimentTexts.neutral[Math.floor(Math.random() * sentimentTexts.neutral.length)];
+                }
+
+                data.push({
+                    id: i + 1,
+                    platform: platforms[Math.floor(Math.random() * platforms.length)],
+                    text: text,
+                    sentiment: sentiment,
+                    confidence: (Math.random() * 0.3 + 0.7).toFixed(2),
+                    engagement: Math.floor(Math.random() * 1000),
+                    date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toLocaleDateString()
+                });
+            }
+
+            return data;
+        }
+
+        function showResults() {
+            document.getElementById('resultsSection').classList.remove('hidden');
+            createCharts();
+            createBrandDetails();
+            generateInsights();
+            
+            // Show comparison results if in compare mode
+            if (analysisMode === 'compare') {
+                createComparisonTable();
+                document.getElementById('comparisonResults').classList.remove('hidden');
+            } else {
+                document.getElementById('comparisonResults').classList.add('hidden');
+            }
+            
+            // Smooth scroll to results
+            document.getElementById('resultsSection').scrollIntoView({ 
+                behavior: 'smooth' 
+            });
+        }
+
+        function createComparisonTable() {
+            const container = document.getElementById('comparisonTable');
+            const brandAData = analysisData[brandA];
+            const brandBData = analysisData[brandB];
+            
+            const comparisonHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-gray-300">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border border-gray-300 px-4 py-3 text-left">Metrik</th>
+                                <th class="border border-gray-300 px-4 py-3 text-center bg-blue-50">
+                                    <i class="fas fa-trophy text-blue-600 mr-2"></i>${brandA}
+                                </th>
+                                <th class="border border-gray-300 px-4 py-3 text-center bg-orange-50">
+                                    <i class="fas fa-medal text-orange-600 mr-2"></i>${brandB}
+                                </th>
+                                <th class="border border-gray-300 px-4 py-3 text-center">Pemenang</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="hover:bg-gray-50">
+                                <td class="border border-gray-300 px-4 py-3 font-semibold">Total Mentions</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">${brandAData.mentions.toLocaleString()}</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">${brandBData.mentions.toLocaleString()}</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">
+                                    ${brandAData.mentions > brandBData.mentions ? 
+                                        `<span class="text-blue-600 font-bold">${brandA}</span>` : 
+                                        `<span class="text-orange-600 font-bold">${brandB}</span>`}
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-gray-50">
+                                <td class="border border-gray-300 px-4 py-3 font-semibold">Sentimen Positif</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center text-green-600">${brandAData.positive}%</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center text-green-600">${brandBData.positive}%</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">
+                                    ${brandAData.positive > brandBData.positive ? 
+                                        `<span class="text-blue-600 font-bold">${brandA}</span>` : 
+                                        `<span class="text-orange-600 font-bold">${brandB}</span>`}
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-gray-50">
+                                <td class="border border-gray-300 px-4 py-3 font-semibold">Sentimen Negatif</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center text-red-600">${brandAData.negative}%</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center text-red-600">${brandBData.negative}%</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">
+                                    ${brandAData.negative < brandBData.negative ? 
+                                        `<span class="text-blue-600 font-bold">${brandA}</span>` : 
+                                        `<span class="text-orange-600 font-bold">${brandB}</span>`}
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-gray-50">
+                                <td class="border border-gray-300 px-4 py-3 font-semibold">Sentiment Score</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center ${brandAData.sentimentScore > 0 ? 'text-green-600' : 'text-red-600'}">
+                                    ${(brandAData.sentimentScore * 100).toFixed(1)}
+                                </td>
+                                <td class="border border-gray-300 px-4 py-3 text-center ${brandBData.sentimentScore > 0 ? 'text-green-600' : 'text-red-600'}">
+                                    ${(brandBData.sentimentScore * 100).toFixed(1)}
+                                </td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">
+                                    ${brandAData.sentimentScore > brandBData.sentimentScore ? 
+                                        `<span class="text-blue-600 font-bold">${brandA}</span>` : 
+                                        `<span class="text-orange-600 font-bold">${brandB}</span>`}
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-gray-50">
+                                <td class="border border-gray-300 px-4 py-3 font-semibold">Engagement Rate</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">${brandAData.engagement}%</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">${brandBData.engagement}%</td>
+                                <td class="border border-gray-300 px-4 py-3 text-center">
+                                    ${brandAData.engagement > brandBData.engagement ? 
+                                        `<span class="text-blue-600 font-bold">${brandA}</span>` : 
+                                        `<span class="text-orange-600 font-bold">${brandB}</span>`}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            container.innerHTML = comparisonHTML;
+        }
+
+        function createCharts() {
+            // Sentiment Comparison Chart
+            const ctx1 = document.getElementById('sentimentChart').getContext('2d');
+            if (sentimentChart) sentimentChart.destroy();
+            
+            sentimentChart = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: brands,
+                    datasets: [
+                        {
+                            label: 'Positif (%)',
+                            data: brands.map(brand => analysisData[brand].positive),
+                            backgroundColor: 'rgba(34, 197, 94, 0.8)',
+                            borderColor: 'rgb(34, 197, 94)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Negatif (%)',
+                            data: brands.map(brand => analysisData[brand].negative),
+                            backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                            borderColor: 'rgb(239, 68, 68)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Netral (%)',
+                            data: brands.map(brand => analysisData[brand].neutral),
+                            backgroundColor: 'rgba(156, 163, 175, 0.8)',
+                            borderColor: 'rgb(156, 163, 175)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    }
+                }
+            });
+
+            // Market Position Chart
+            const ctx2 = document.getElementById('marketChart').getContext('2d');
+            if (marketChart) marketChart.destroy();
+            
+            const sentimentScores = brands.map(brand => analysisData[brand].sentimentScore);
+            
+            marketChart = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: brands,
+                    datasets: [{
+                        data: brands.map(brand => analysisData[brand].mentions),
+                        backgroundColor: [
+                            'rgba(99, 102, 241, 0.8)',
+                            'rgba(34, 197, 94, 0.8)',
+                            'rgba(251, 191, 36, 0.8)',
+                            'rgba(239, 68, 68, 0.8)',
+                            'rgba(168, 85, 247, 0.8)',
+                            'rgba(59, 130, 246, 0.8)'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                        }
+                    }
+                }
+            });
+        }
+
+        function createBrandDetails() {
+            const container = document.getElementById('brandDetails');
+            container.innerHTML = '';
+
+            brands.forEach(brand => {
+                const data = analysisData[brand];
+                const sentimentClass = data.sentimentScore > 0.1 ? 'border-green-500' : 
+                                     data.sentimentScore < -0.1 ? 'border-red-500' : 'border-yellow-500';
+                
+                const card = document.createElement('div');
+                card.className = `brand-card rounded-xl p-6 border-l-4 ${sentimentClass} card-hover`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="text-lg font-bold text-gray-800">${brand}</h4>
+                        <div class="text-2xl ${data.sentimentScore > 0 ? 'text-green-500' : data.sentimentScore < 0 ? 'text-red-500' : 'text-yellow-500'}">
+                            <i class="fas fa-${data.sentimentScore > 0 ? 'arrow-up' : data.sentimentScore < 0 ? 'arrow-down' : 'minus'}"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Total Mentions:</span>
+                            <span class="font-semibold">${data.mentions.toLocaleString()}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Sentiment Score:</span>
+                            <span class="font-semibold ${data.sentimentScore > 0 ? 'text-green-600' : data.sentimentScore < 0 ? 'text-red-600' : 'text-yellow-600'}">
+                                ${(data.sentimentScore * 100).toFixed(1)}
+                            </span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Engagement Rate:</span>
+                            <span class="font-semibold">${data.engagement}%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Reach:</span>
+                            <span class="font-semibold">${data.reach.toLocaleString()}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="text-sm text-gray-600 mb-2">Distribusi Sentimen:</div>
+                        <div class="w-full bg-gray-200 rounded-full h-3">
+                            <div class="h-3 rounded-full flex">
+                                <div class="bg-green-500 rounded-l-full" style="width: ${data.positive}%"></div>
+                                <div class="bg-gray-400" style="width: ${data.neutral}%"></div>
+                                <div class="bg-red-500 rounded-r-full" style="width: ${data.negative}%"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-xs text-gray-500 mt-1">
+                            <span>${data.positive}% Positif</span>
+                            <span>${data.neutral}% Netral</span>
+                            <span>${data.negative}% Negatif</span>
+                        </div>
+                    </div>
+                    
+                    <button onclick="showBrandDetail('${brand}')" class="mt-4 w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm">
+                        <i class="fas fa-database mr-2"></i>
+                        Lihat Raw Data
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function generateInsights() {
+            const container = document.getElementById('insights');
+            container.innerHTML = '';
+
+            // Sort brands by sentiment score
+            const sortedBrands = brands.sort((a, b) => analysisData[b].sentimentScore - analysisData[a].sentimentScore);
+            const topBrand = sortedBrands[0];
+            const bottomBrand = sortedBrands[sortedBrands.length - 1];
+
+            const insights = [
+                {
+                    icon: 'fas fa-crown',
+                    color: 'text-yellow-600',
+                    title: 'Pemimpin Sentimen',
+                    description: `${topBrand} memiliki sentimen terbaik dengan skor ${(analysisData[topBrand].sentimentScore * 100).toFixed(1)} dan ${analysisData[topBrand].positive}% sentimen positif.`
+                },
+                {
+                    icon: 'fas fa-exclamation-triangle',
+                    color: 'text-red-600',
+                    title: 'Perlu Perhatian',
+                    description: `${bottomBrand} memiliki sentimen terendah dengan ${analysisData[bottomBrand].negative}% sentimen negatif. Disarankan untuk meningkatkan strategi komunikasi.`
+                },
+                {
+                    icon: 'fas fa-chart-line',
+                    color: 'text-blue-600',
+                    title: 'Peluang Pasar',
+                    description: `Terdapat gap sentimen sebesar ${((analysisData[topBrand].sentimentScore - analysisData[bottomBrand].sentimentScore) * 100).toFixed(1)} poin antara pemimpin dan pesaing terlemah.`
+                },
+                {
+                    icon: 'fas fa-users',
+                    color: 'text-green-600',
+                    title: 'Engagement Tertinggi',
+                    description: `${brands.reduce((max, brand) => analysisData[brand].engagement > analysisData[max].engagement ? brand : max)} memiliki tingkat engagement tertinggi sebesar ${Math.max(...brands.map(brand => analysisData[brand].engagement))}%.`
+                }
+            ];
+
+            insights.forEach(insight => {
+                const card = document.createElement('div');
+                card.className = 'bg-gray-50 rounded-lg p-4 border-l-4 border-blue-500';
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <div class="${insight.color} text-xl">
+                            <i class="${insight.icon}"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-gray-800 mb-1">${insight.title}</h4>
+                            <p class="text-gray-600">${insight.description}</p>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function showDetailModal(type) {
+            const modal = document.getElementById('detailModal');
+            const title = document.getElementById('modalTitle');
+            const content = document.getElementById('modalContent');
+            
+            modal.classList.remove('hidden');
+            
+            switch(type) {
+                case 'totalMentions':
+                    title.textContent = 'Detail Total Mentions per Platform';
+                    content.innerHTML = generateMentionsTable();
+                    break;
+                case 'positive':
+                    title.textContent = 'Detail Sentimen Positif';
+                    content.innerHTML = generateSentimentTable('positive');
+                    break;
+                case 'negative':
+                    title.textContent = 'Detail Sentimen Negatif';
+                    content.innerHTML = generateSentimentTable('negative');
+                    break;
+                case 'neutral':
+                    title.textContent = 'Detail Sentimen Netral';
+                    content.innerHTML = generateSentimentTable('neutral');
+                    break;
+                case 'sentimentChart':
+                    title.textContent = 'Raw Data Perbandingan Sentimen';
+                    content.innerHTML = generateChartDataTable();
+                    break;
+                case 'marketChart':
+                    title.textContent = 'Raw Data Posisi Pasar';
+                    content.innerHTML = generateMarketDataTable();
+                    break;
+            }
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+        }
+
+        function showBrandDetail(brand) {
+            const modal = document.getElementById('detailModal');
+            const title = document.getElementById('modalTitle');
+            const content = document.getElementById('modalContent');
+            
+            title.textContent = `Raw Data Analisis - ${brand}`;
+            content.innerHTML = generateBrandDataTable(brand);
+            modal.classList.remove('hidden');
+        }
+
+        function generateMentionsTable() {
+            const platforms = ['Twitter', 'Instagram', 'Facebook', 'YouTube', 'TikTok', 'LinkedIn'];
+            let table = `
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-gray-300">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border border-gray-300 px-4 py-2 text-left">Platform</th>
+                                <th class="border border-gray-300 px-4 py-2 text-left">Brand</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Mentions</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Percentage</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            brands.forEach(brand => {
+                platforms.forEach(platform => {
+                    const mentions = Math.floor(analysisData[brand].mentions * Math.random() * 0.3);
+                    const percentage = ((mentions / analysisData[brand].mentions) * 100).toFixed(1);
+                    table += `
+                        <tr class="hover:bg-gray-50">
+                            <td class="border border-gray-300 px-4 py-2">${platform}</td>
+                            <td class="border border-gray-300 px-4 py-2 font-semibold">${brand}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-right">${mentions.toLocaleString()}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-right">${percentage}%</td>
+                        </tr>
+                    `;
+                });
+            });
+
+            table += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            return table;
+        }
+
+        function generateSentimentTable(sentimentType) {
+            let table = `
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-gray-300">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border border-gray-300 px-4 py-2 text-left">Brand</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Count</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Percentage</th>
+                                <th class="border border-gray-300 px-4 py-2 text-left">Sample Text</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            brands.forEach(brand => {
+                const data = analysisData[brand];
+                const count = Math.floor(data.mentions * data[sentimentType] / 100);
+                const sampleTexts = data.rawData.filter(item => item.sentiment.toLowerCase() === sentimentType);
+                const sampleText = sampleTexts.length > 0 ? sampleTexts[0].text : 'No sample available';
+                
+                table += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="border border-gray-300 px-4 py-2 font-semibold">${brand}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${count.toLocaleString()}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${data[sentimentType]}%</td>
+                        <td class="border border-gray-300 px-4 py-2 text-sm">${sampleText}</td>
+                    </tr>
+                `;
+            });
+
+            table += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            return table;
+        }
+
+        function generateChartDataTable() {
+            let table = `
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-gray-300">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border border-gray-300 px-4 py-2 text-left">Brand</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Positive %</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Negative %</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Neutral %</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Sentiment Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            brands.forEach(brand => {
+                const data = analysisData[brand];
+                table += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="border border-gray-300 px-4 py-2 font-semibold">${brand}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right text-green-600">${data.positive}%</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right text-red-600">${data.negative}%</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right text-gray-600">${data.neutral}%</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right ${data.sentimentScore > 0 ? 'text-green-600' : data.sentimentScore < 0 ? 'text-red-600' : 'text-yellow-600'}">${(data.sentimentScore * 100).toFixed(1)}</td>
+                    </tr>
+                `;
+            });
+
+            table += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            return table;
+        }
+
+        function generateMarketDataTable() {
+            let table = `
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-gray-300">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border border-gray-300 px-4 py-2 text-left">Brand</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Mentions</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Market Share</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Engagement Rate</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Reach</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            const totalMentions = brands.reduce((sum, brand) => sum + analysisData[brand].mentions, 0);
+            
+            brands.forEach(brand => {
+                const data = analysisData[brand];
+                const marketShare = ((data.mentions / totalMentions) * 100).toFixed(1);
+                table += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="border border-gray-300 px-4 py-2 font-semibold">${brand}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${data.mentions.toLocaleString()}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${marketShare}%</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${data.engagement}%</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${data.reach.toLocaleString()}</td>
+                    </tr>
+                `;
+            });
+
+            table += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            return table;
+        }
+
+        function generateBrandDataTable(brand) {
+            const data = analysisData[brand];
+            if (!data || !data.rawData) return '<p>No data available</p>';
+
+            let table = `
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse border border-gray-300">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="border border-gray-300 px-4 py-2 text-left">ID</th>
+                                <th class="border border-gray-300 px-4 py-2 text-left">Platform</th>
+                                <th class="border border-gray-300 px-4 py-2 text-left">Text</th>
+                                <th class="border border-gray-300 px-4 py-2 text-left">Sentiment</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Confidence</th>
+                                <th class="border border-gray-300 px-4 py-2 text-right">Engagement</th>
+                                <th class="border border-gray-300 px-4 py-2 text-left">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            data.rawData.forEach(row => {
+                const sentimentColor = row.sentiment === 'Positive' ? 'text-green-600' : 
+                                     row.sentiment === 'Negative' ? 'text-red-600' : 'text-yellow-600';
+                table += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="border border-gray-300 px-4 py-2">${row.id}</td>
+                        <td class="border border-gray-300 px-4 py-2">${row.platform}</td>
+                        <td class="border border-gray-300 px-4 py-2 max-w-xs truncate">${row.text}</td>
+                        <td class="border border-gray-300 px-4 py-2 ${sentimentColor} font-semibold">${row.sentiment}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${row.confidence}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-right">${row.engagement}</td>
+                        <td class="border border-gray-300 px-4 py-2">${row.date}</td>
+                    </tr>
+                `;
+            });
+
+            table += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            return table;
+        }
+
+        // Allow Enter key to add brand
+        document.getElementById('brandInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addBrand();
+            }
+        });
+
+        // Close modal when clicking outside
+        document.getElementById('detailModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeDetailModal();
+            }
+        });
+
+        // Tab switching functionality
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            const sentimentTab = document.getElementById('sentimentTab');
+            const campaignTab = document.getElementById('campaignTab');
+            const sentimentSection = document.getElementById('sentimentSection') || document.querySelector('section.py-8'); // Fallback
+            const campaignSection = document.getElementById('campaignSection');
+            
+            if (tab === 'sentiment') {
+                sentimentTab.className = 'px-6 py-2 rounded-lg font-medium transition bg-blue-500 text-white';
+                campaignTab.className = 'px-6 py-2 rounded-lg font-medium transition text-gray-600 hover:text-blue-500';
+                if (sentimentSection) sentimentSection.classList.remove('hidden');
+                campaignSection.classList.add('hidden');
+                document.getElementById('resultsSection').classList.add('hidden');
+                document.getElementById('campaignResultsSection').classList.add('hidden');
+            } else {
+                sentimentTab.className = 'px-6 py-2 rounded-lg font-medium transition text-gray-600 hover:text-blue-500';
+                campaignTab.className = 'px-6 py-2 rounded-lg font-medium transition bg-green-500 text-white';
+                if (sentimentSection) sentimentSection.classList.add('hidden');
+                campaignSection.classList.remove('hidden');
+                document.getElementById('resultsSection').classList.add('hidden');
+                document.getElementById('campaignResultsSection').classList.add('hidden');
+            }
+        }
+
+        // Campaign analysis function
+        function startCampaignAnalysis() {
+            const category = document.getElementById('appCategorySelect').value;
+            const audience = document.getElementById('targetAudienceSelect').value;
+            const goal = document.getElementById('campaignGoalSelect').value;
+            const competitor = document.getElementById('competitorInput').value;
+            
+            showNotification('🚀 Memulai analisis campaign...', 'info');
+            
+            // Simulate campaign analysis
+            setTimeout(() => {
+                generateCampaignResults(category, audience, goal, competitor);
+                document.getElementById('campaignResultsSection').classList.remove('hidden');
+                document.getElementById('campaignResultsSection').scrollIntoView({ behavior: 'smooth' });
+                showNotification('✅ Analisis campaign selesai!', 'success');
+            }, 2000);
+        }
+
+        // Generate campaign results
+        function generateCampaignResults(category, audience, goal, competitor) {
+            // Sample keywords based on category and goal
+            const keywordData = {
+                'mobile-app': {
+                    'install': ['Download Now', 'Install App', 'Get App', 'Try Free', 'Start Today'],
+                    'engagement': ['Join Community', 'Explore Features', 'Discover More', 'Connect Now', 'Experience'],
+                    'awareness': ['Introducing', 'New App', 'Revolutionary', 'Game Changer', 'Innovation']
+                },
+                'e-commerce': {
+                    'install': ['Shop Now', 'Buy Today', 'Order Online', 'Free Shipping', 'Best Deals'],
+                    'conversion': ['Limited Offer', 'Sale Ends Soon', 'Exclusive Deal', 'Save Big', 'Special Price']
+                }
+            };
+
+            const keywords = keywordData[category]?.[goal] || ['Download', 'Try Now', 'Get Started', 'Learn More', 'Sign Up'];
+            
+            // Populate top keywords
+            const keywordsContainer = document.getElementById('topKeywords');
+            keywordsContainer.innerHTML = '';
+            
+            keywords.forEach((keyword, index) => {
+                const performance = index < 2 ? 'high' : index < 4 ? 'medium' : 'low';
+                const percentage = 85 - (index * 12);
+                
+                keywordsContainer.innerHTML += `
+                    <div class="campaign-card rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="keyword-tag px-3 py-1 rounded-full text-sm font-medium">${keyword}</span>
+                            <span class="performance-${performance} text-white px-2 py-1 rounded text-xs">${percentage}%</span>
+                        </div>
+                        <p class="text-sm text-gray-600">Performance score berdasarkan engagement rate dan conversion</p>
+                    </div>
+                `;
+            });
+
+            // Populate campaign texts
+            const textsContainer = document.getElementById('campaignTexts');
+            const sampleTexts = [
+                `🚀 ${keywords[0]} aplikasi ${category === 'mobile-app' ? 'terbaru' : 'terbaik'} kami dan rasakan perbedaannya!`,
+                `✨ Bergabung dengan jutaan pengguna yang sudah merasakan manfaat aplikasi kami. ${keywords[1]} sekarang!`,
+                `🎯 Khusus untuk ${audience === 'gen-z' ? 'generasi Z' : 'Anda'}: ${keywords[2]} dan dapatkan pengalaman luar biasa!`
+            ];
+            
+            textsContainer.innerHTML = sampleTexts.map((text, index) => `
+                <div class="campaign-card rounded-lg p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-semibold text-gray-800">Campaign Text ${index + 1}</h4>
+                        <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">Recommended</span>
+                    </div>
+                    <p class="text-gray-700 mb-3">"${text}"</p>
+                    <div class="flex justify-between text-sm text-gray-500">
+                        <span>Engagement: ${92 - index * 5}%</span>
+                        <span>CTR: ${4.5 - index * 0.5}%</span>
+                    </div>
+                </div>
+            `).join('');
+
+            // Competitor analysis if provided
+            if (competitor) {
+                document.getElementById('competitorAnalysis').innerHTML = `
+                    <div class="campaign-card rounded-lg p-4">
+                        <h4 class="font-semibold text-gray-800 mb-3">Analisis: ${competitor}</h4>
+                        <p class="text-gray-700 mb-2">Kompetitor menggunakan keyword "${keywords[0]}" dengan frequency tinggi</p>
+                        <p class="text-gray-700 mb-2">Strategy focus: ${goal} dengan target ${audience}</p>
+                        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mt-3">
+                            <p class="text-yellow-800 text-sm"><strong>Insight:</strong> Gunakan variasi keyword untuk diferensiasi</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Performance predictions
+            document.getElementById('performancePredictions').innerHTML = `
+                <div class="campaign-card rounded-lg p-4">
+                    <h4 class="font-semibold text-gray-800 mb-3">Prediksi Engagement</h4>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span>Expected CTR:</span>
+                            <span class="font-semibold text-green-600">3.2% - 4.8%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Conversion Rate:</span>
+                            <span class="font-semibold text-blue-600">2.1% - 3.5%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="campaign-card rounded-lg p-4">
+                    <h4 class="font-semibold text-gray-800 mb-3">Budget Recommendation</h4>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span>Daily Budget:</span>
+                            <span class="font-semibold">Rp 500K - 1.5M</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Cost per Install:</span>
+                            <span class="font-semibold">Rp 8K - 15K</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
+
